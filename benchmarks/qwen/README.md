@@ -151,6 +151,11 @@ Run the shell entry point with `--help`, or the Python entry point with
 in request order. `context_len` reports their common length, or `null` for
 mixed lengths. `declared_context_len` records the CLI setting.
 
+`input_fingerprint` is the SHA-256 hex digest of the consumed prompts in
+request order. Each prompt contributes its compact JSON array of token IDs
+followed by a newline (LF). File paths, request metadata and unused rows
+do not affect the digest. Compare constraint and tokenizer digests separately.
+
 Each measured round records the original request latencies and interpolates
 p50 and p95 linearly across its sorted samples. The top-level percentile
 medians are medians across measured rounds. Warmup and profiler runs are

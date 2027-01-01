@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import dataclasses
+import hashlib
 import json
 import os
 import subprocess
@@ -111,6 +112,16 @@ def _metric_summaries(runs: list[dict[str, Any]]) -> dict[str, Any]:
         result[f"{field}_samples"] = samples
         result[f"{field}_median"] = _numeric_median(samples)
     return result
+
+
+def _input_fingerprint(workload: list[dict[str, Any]]) -> str:
+    """Hash only the ordered prompt tokens, preserving request boundaries."""
+    digest = hashlib.sha256()
+    for row in workload:
+        tokens = json.dumps(row["input_ids"], separators=(",", ":"))
+        digest.update(tokens.encode("ascii"))
+        digest.update(b"\n")
+    return digest.hexdigest()
 
 
 def _load_workload(
@@ -568,6 +579,7 @@ def run_benchmark(args: argparse.Namespace) -> dict[str, Any]:
         ignore_eos=args.ignore_eos,
         length_penalty=args.length_penalty,
     )
+    input_fingerprint = _input_fingerprint(workload)
     input_token_lengths = [len(row["input_ids"]) for row in workload]
     max_prompt_len = max(input_token_lengths)
     max_model_len = args.max_model_len or max_prompt_len + args.beam_steps
@@ -662,6 +674,7 @@ def run_benchmark(args: argparse.Namespace) -> dict[str, Any]:
         "context_len": max_prompt_len if min(input_token_lengths) == max_prompt_len else None,
         "declared_context_len": args.context_len,
         "input_token_lengths": input_token_lengths,
+        "input_fingerprint": input_fingerprint,
         "token_id_start": args.token_id_start,
         "token_id_end_exclusive": args.token_id_end,
         "beam_steps": args.beam_steps,

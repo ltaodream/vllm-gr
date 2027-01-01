@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import gzip
+import hashlib
 import json
 import os
 import shutil
@@ -373,6 +374,18 @@ pytestmark = pytest.mark.cpu_test
 
 
 @pytest.mark.l1  # type: ignore[misc]
+def test_input_fingerprint_tracks_tokens_and_request_boundaries() -> None:
+    rows = [{"input_ids": [1, 2]}, {"input_ids": [3]}]
+    fingerprint = benchmark._input_fingerprint(rows)
+    assert fingerprint == hashlib.sha256(b"[1,2]\n[3]\n").hexdigest()
+    labeled = [dict(row, request_id=i) for i, row in enumerate(rows)]
+    assert fingerprint == benchmark._input_fingerprint(labeled)
+    assert fingerprint != benchmark._input_fingerprint(rows[::-1])
+    assert fingerprint != benchmark._input_fingerprint([{"input_ids": [1]}, {"input_ids": [2, 3]}])
+    assert fingerprint != benchmark._input_fingerprint([rows[0], {"input_ids": [4]}])
+
+
+@pytest.mark.l1  # type: ignore[misc]
 def test_latency_percentiles_match_beam_gate() -> None:
     samples = [10.0, 100.0]
     assert benchmark._percentile(samples, 0.50) == distribution(samples)["p50_ms"] == 55.0
@@ -455,6 +468,8 @@ def test_report_input_lengths_come_from_consumed_jsonl_rows(
     monkeypatch.setattr(benchmark, "_environment", lambda _: {})
 
     report = benchmark.run_benchmark(args)
+    consumed = [{"input_ids": [100] * length} for length in inputs]
+    assert report["input_fingerprint"] == benchmark._input_fingerprint(consumed)
     assert report["context_len"] == common_length
     assert report["declared_context_len"] == 5000
     assert report["input_token_lengths"] == inputs == [128, second_length]
