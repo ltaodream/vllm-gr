@@ -134,7 +134,11 @@ def test_synthetic_constraint_document_has_one_path_per_beam(
     assert len(set(flattened)) == 12
 
 
-def test_run_once_calls_beam_search_and_reports_metrics() -> None:
+def test_run_once_calls_beam_search_and_reports_metrics(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Two requests take 100 ms and 10 ms, respectively.
+    now = 0.0
+    monkeypatch.setattr(benchmark, "time", SimpleNamespace(perf_counter=lambda: now))
+
     class FakeLLM:
         def __init__(self) -> None:
             self.calls: list[tuple[list[dict[str, list[int]]], object, dict[str, Any]]] = []
@@ -142,6 +146,8 @@ def test_run_once_calls_beam_search_and_reports_metrics() -> None:
         def beam_search(
             self, prompts: list[dict[str, list[int]]], params: object, **kwargs: Any
         ) -> list[SimpleNamespace]:
+            nonlocal now
+            now += 0.01 if self.calls else 0.1
             self.calls.append((prompts, params, kwargs))
             prompt = prompts[0]["prompt_token_ids"]
             return [
@@ -172,6 +178,10 @@ def test_run_once_calls_beam_search_and_reports_metrics() -> None:
         record_outputs=True,
     )
 
+    assert result["request_latency_ms_p99"] == pytest.approx(99.1)
+    summary = benchmark._metric_summaries([result, {**result, "request_latency_ms_p99": 50.0}])
+    assert summary["request_latency_ms_p99_samples"] == pytest.approx([99.1, 50.0])
+    assert summary["request_latency_ms_p99_median"] == pytest.approx(74.55)
     assert len(llm.calls) == 2
     assert all(call[2]["concurrency_limit"] == 1 for call in llm.calls)
     assert result["generated_tokens_per_s"] == pytest.approx(result["qps"] * 3)
@@ -377,6 +387,9 @@ def test_latency_percentiles_match_beam_gate() -> None:
     samples = [10.0, 100.0]
     assert benchmark._percentile(samples, 0.50) == distribution(samples)["p50_ms"] == 55.0
     assert benchmark._percentile(samples, 0.95) == distribution(samples)["p95_ms"] == 95.5
+    assert benchmark._percentile(samples, 0.99) == pytest.approx(99.1)
+    assert benchmark._percentile([10.0], 0.99) == 10.0
+    assert benchmark._percentile([], 0.99) is None
     assert linear_percentile_sorted(samples, 0.95) == 95.5
     assert linear_percentile_sorted([10.0], 0.95) == benchmark._percentile([10.0], 0.95) == 10.0
     assert distribution([10.0])["p95_ms"] == 10.0

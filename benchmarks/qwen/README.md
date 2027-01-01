@@ -152,7 +152,7 @@ in request order. `context_len` reports their common length, or `null` for
 mixed lengths. `declared_context_len` records the CLI setting.
 
 Each measured round records the original request latencies and interpolates
-p50 and p95 linearly across its sorted samples. The top-level percentile
+p50, p95 and p99 linearly across its sorted samples. The top-level percentile
 medians are medians across measured rounds. Warmup and profiler runs are
 excluded.
 
