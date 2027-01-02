@@ -202,7 +202,7 @@ class PackedSuffixKV:
         """Specialize only the identity request layout owned by FULL graphs."""
         from vllm import envs
 
-        from ..runtime.soc import is_a2_soc
+        from ..runtime.soc import supports_first_slot_reorder
 
         self.first_slot_layout = (
             not envs.VLLM_ENABLE_V1_MULTIPROCESSING
@@ -213,7 +213,7 @@ class PackedSuffixKV:
             and self.storage.is_contiguous()
             # The kernel addresses pairs of BF16 elements with int32 offsets.
             and self.storage.numel() // 2 <= 2**31
-            and is_a2_soc(torch.npu.get_soc_version())
+            and supports_first_slot_reorder(torch.npu.get_soc_version())
         )
 
     @torch.inference_mode()

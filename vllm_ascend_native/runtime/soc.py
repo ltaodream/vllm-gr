@@ -24,6 +24,10 @@ def is_supported_soc(soc: int) -> bool:
     return _family(soc) in (AscendDeviceType.A2, AscendDeviceType.A5)
 
 
+def supports_first_slot_reorder(soc: int) -> bool:
+    return _family(soc) in (AscendDeviceType.A2, AscendDeviceType.A5)
+
+
 def supports_qkv_fusion(soc: int) -> bool:
     return _family(soc) in (AscendDeviceType.A2, AscendDeviceType.A5)
 

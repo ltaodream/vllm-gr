@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: Copyright contributors to the vLLM-GR project
-"""In-place A2 Beam history selection after the first Decode."""
+"""In-place Beam history selection after the first Decode."""
 
 import torch
 from vllm.triton_utils import tl, triton

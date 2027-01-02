@@ -27,10 +27,10 @@ def device(monkeypatch: pytest.MonkeyPatch) -> torch.device:
     pytest.importorskip("torch_npu")
     from vllm import envs
 
-    from vllm_ascend_native.runtime.soc import is_a2_soc
+    from vllm_ascend_native.runtime.soc import supports_first_slot_reorder
 
-    if not torch.npu.is_available() or not is_a2_soc(torch.npu.get_soc_version()):
-        pytest.skip("Requires an Ascend A2 NPU")
+    if not torch.npu.is_available() or not supports_first_slot_reorder(torch.npu.get_soc_version()):
+        pytest.skip("Requires an Ascend A2 or A5 NPU")
     monkeypatch.setitem(vars(envs), "VLLM_ENABLE_V1_MULTIPROCESSING", False)
     return torch.device("npu:0")
 

@@ -81,7 +81,8 @@ def test_first_slot_does_not_depend_on_ffn_or_model_name(
 
 @pytest.mark.l1  # type: ignore[misc]
 @pytest.mark.cpu_test  # type: ignore[misc]
-def test_offline_beam_kernel_scope(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("soc", [220, 260])  # type: ignore[misc]
+def test_offline_beam_kernel_scope(monkeypatch: pytest.MonkeyPatch, soc: int) -> None:
     from vllm import envs
 
     from vllm_gr.platforms.npu.gr.runtime import use_offline_beam_kernels
@@ -90,6 +91,7 @@ def test_offline_beam_kernel_scope(monkeypatch: pytest.MonkeyPatch) -> None:
     config, gr = _offline_config(monkeypatch)
     fixed = gr.deployment
     npu = torch.npu
+    monkeypatch.setattr(npu, "get_soc_version", lambda: soc)
     assert not use_offline_beam_kernels(config)
     monkeypatch.setattr(core_client, "building_gr_inproc_core", lambda: True)
     assert use_offline_beam_kernels(config)
@@ -101,7 +103,7 @@ def test_offline_beam_kernel_scope(monkeypatch: pytest.MonkeyPatch) -> None:
         (config.model_config, "enforce_eager", True),
         (config.model_config, "quantization", "int8"),
         (config.parallel_config, "world_size", 2),
-        (npu, "get_soc_version", lambda: 260),
+        (npu, "get_soc_version", lambda: 250),
         (npu, "is_initialized", lambda: False),
     ):
         with monkeypatch.context() as local:
@@ -122,6 +124,26 @@ def test_offline_beam_kernel_scope(monkeypatch: pytest.MonkeyPatch) -> None:
         assert not use_offline_beam_kernels(config)
     gr.write_to_vllm_config(config)
     assert use_offline_beam_kernels(config)
+
+
+@pytest.mark.l1  # type: ignore[misc]
+@pytest.mark.cpu_test  # type: ignore[misc]
+@pytest.mark.parametrize("soc,expected", [(220, True), (260, True), (250, False)])  # type: ignore[misc]
+def test_first_slot_bank_soc(monkeypatch: pytest.MonkeyPatch, soc: int, expected: bool) -> None:
+    from vllm import envs
+
+    from vllm_ascend_native.beam.state import PackedSuffixKV
+
+    monkeypatch.setitem(vars(envs), "VLLM_ENABLE_V1_MULTIPROCESSING", False)
+    monkeypatch.setattr(torch, "npu", SimpleNamespace(get_soc_version=lambda: soc), raising=False)
+    bank = PackedSuffixKV(("layer",), 1, 128, 8, 2, 128, device="cpu", dtype=torch.bfloat16)
+    storage = bank.storage
+    # Keep the real packed layout and mock only the storage device.
+    bank.storage = Mock(
+        wraps=storage, device=SimpleNamespace(type="npu"), shape=storage.shape, dtype=storage.dtype
+    )
+    bank.configure_first_slot_reorder()
+    assert bank.first_slot_layout is expected
 
 
 @pytest.mark.l2  # type: ignore[misc]

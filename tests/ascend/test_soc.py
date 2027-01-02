@@ -15,20 +15,23 @@ pytestmark = [pytest.mark.l1, pytest.mark.cpu_test]
 
 
 @pytest.mark.parametrize(  # type: ignore[misc]
-    "version,supported,fusion,refine",
+    "version,supported,fusion,refine,first_slot",
     [
-        (219, False, False, False),
-        (220, True, True, False),
-        (225, True, True, False),
-        (226, False, False, False),
-        (250, False, False, False),
-        (260, True, True, True),
-        (261, False, False, False),
-        (270, False, False, False),
+        (219, False, False, False, False),
+        (220, True, True, False, True),
+        (225, True, True, False, True),
+        (226, False, False, False, False),
+        (250, False, False, False, False),
+        (260, True, True, True, True),
+        (261, False, False, False, False),
+        (270, False, False, False, False),
     ],
 )
-def test_soc_capabilities(version: int, supported: bool, fusion: bool, refine: bool) -> None:
+def test_soc_capabilities(
+    version: int, supported: bool, fusion: bool, refine: bool, first_slot: bool
+) -> None:
     assert soc.is_supported_soc(version) is supported
+    assert soc.supports_first_slot_reorder(version) is first_slot
     assert soc.supports_qkv_fusion(version) is fusion
     assert soc.needs_qkv_rsqrt_refinement(version) is refine
 
