@@ -12,10 +12,10 @@ pytestmark = [pytest.mark.l2, pytest.mark.npu_test]
 
 def _device() -> torch.device:
     pytest.importorskip("torch_npu")
-    from vllm_ascend_native.runtime.soc import is_a2_soc
+    from vllm_ascend_native.runtime.soc import supports_first_slot_reorder
 
-    if not torch.npu.is_available() or not is_a2_soc(torch.npu.get_soc_version()):
-        pytest.skip("Requires an Ascend A2 NPU")
+    if not torch.npu.is_available() or not supports_first_slot_reorder(torch.npu.get_soc_version()):
+        pytest.skip("Requires an Ascend A2 or A5 NPU")
     return torch.device("npu:0")
 
 
@@ -75,7 +75,7 @@ def test_first_slot_declines_strided_bank(monkeypatch: pytest.MonkeyPatch) -> No
     assert not bank.first_slot_layout
 
 
-@pytest.mark.parametrize("batch", [1, 4, 8])  # type: ignore[misc]
+@pytest.mark.parametrize("batch", range(1, 9))  # type: ignore[misc]
 def test_first_slot_in_place_grouped_selection(batch: int, monkeypatch: pytest.MonkeyPatch) -> None:
     device = _device()
     from vllm import envs

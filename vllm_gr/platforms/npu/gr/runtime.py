@@ -3,7 +3,7 @@
 """Runtime and kernel eligibility policy for the GR Ascend distribution."""
 
 from vllm_ascend_native.runtime import runtime
-from vllm_ascend_native.runtime.soc import is_a2_soc
+from vllm_ascend_native.runtime.soc import supports_first_slot_reorder
 from vllm_gr.platforms import compat
 
 
@@ -67,7 +67,7 @@ def use_offline_beam_kernels(config) -> bool:
         and table is not None
         and table.enabled
         and torch.npu.is_initialized()
-        and is_a2_soc(torch.npu.get_soc_version())
+        and supports_first_slot_reorder(torch.npu.get_soc_version())
     )
 
 

@@ -50,13 +50,13 @@ same parent inherit the same history and can append distinct tokens on the
 next step.
 
 After the first Decode, only slot zero contains history. On eligible
-in-process A2 runs, the worker uses the cumulative child counts to recover
+in-process A2 or A5 runs, the worker uses the cumulative child counts to recover
 the physical parent for each beam. It gathers slot zero in place and leaves
 the second slot untouched. Each kernel task reads all 128 source beams for
 one request, layer, head and K or V plane before writing any of them.
 
 The [engine checks](../../../vllm_gr/platforms/npu/gr/runtime.py) limit this
-path to single-device, in-process A2 inference with table constraints, three
+path to single-device, in-process A2 or A5 inference with table constraints, three
 stages and fixed beam and candidate widths of 128. The worker must be
 created by `GRInprocClient`. Multiprocess clients skip first-slot warmup
 and use `select_unshared_kv` even when `VLLM_ENABLE_V1_MULTIPROCESSING=0`.
